@@ -146,9 +146,8 @@ namespace ToolGood.Words.Pinyin.internals
                 lock (lockObj) {
                     if (_search == null) {
                         var ass = typeof(WordsHelper).Assembly;
-                        Stream sm = ass.GetManifestResourceStream("ToolGood.Words.Pinyin.dict.Pinyin.dat.br");
-                        var sm12 = Decompress(sm);
-                        BinaryReader reader = new BinaryReader(sm12);
+                        using var stream = ass.GetManifestResourceStream("ToolGood.Words.Pinyin.dict.Pinyin.dat.br");
+                        using var reader = new BinaryReader(Decompress(stream));
                         _pyName = new Dictionary<string, ushort[]>();
                         var length = reader.ReadInt32();
                         for (int i = 0; i < length; i++) {
@@ -183,8 +182,6 @@ namespace ToolGood.Words.Pinyin.internals
                         var search = new WordsSearchEx();
                         search.Load(reader);
 
-                        reader.Close();
-                        sm.Close();
                         _search = search;
                     }
                 }
@@ -209,12 +206,8 @@ namespace ToolGood.Words.Pinyin.internals
 
         private static Stream Decompress(Stream stream)
         {
-            MemoryStream resultStream = new MemoryStream();
-            using (var zStream = new ZIPStream(stream, CompressionMode.Decompress)) {
-                zStream.CopyTo(resultStream);
-            }
-            resultStream.Position = 0;
-            return resultStream;
+            var zStream = new ZIPStream(stream, CompressionMode.Decompress, leaveOpen: true);
+            return new BufferedStream(zStream, 64 * 1024);
         }
 
         #endregion
