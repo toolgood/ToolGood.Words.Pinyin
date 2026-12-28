@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace ToolGood.Words.Pinyin.internals
 {
@@ -54,15 +55,26 @@ namespace ToolGood.Words.Pinyin.internals
 
             for (int i = 0; i < dictLength; i++) {
                 length = br.ReadInt32();
-                bs = br.ReadBytes(length);
-                var keys = ByteArrToUshortArr(bs);
+                if (length < 0 || length % sizeof(ushort) != 0) throw new InvalidDataException();
+                var keys = new ushort[length / sizeof(ushort)];
+                ReadFully(br, MemoryMarshal.AsBytes(keys.AsSpan()));
 
                 length = br.ReadInt32();
-                bs = br.ReadBytes(length);
-                var values = ByteArrToIntArr(bs);
+                if (length < 0 || length % sizeof(int) != 0) throw new InvalidDataException();
+                var values = new int[length / sizeof(int)];
+                ReadFully(br, MemoryMarshal.AsBytes(values.AsSpan()));
 
                 IntDictionary dictionary = new IntDictionary(keys, values);
                 _nextIndex[i] = dictionary;
+            }
+        }
+
+        private static void ReadFully(BinaryReader reader, Span<byte> destination)
+        {
+            while (!destination.IsEmpty) {
+                int n = reader.Read(destination);
+                if (n == 0) throw new EndOfStreamException();
+                destination = destination.Slice(n);
             }
         }
 
